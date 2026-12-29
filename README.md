@@ -7,6 +7,11 @@
 - **可定制**：去图片、保留章节标题、段间空行、UTF-8 BOM、保存位置均可选择
 - **MIT 开源**：可自由使用、修改、分发、商用
 
+## 快速开始
+
+- **在线打开网页版**：https://a9579667-oss.github.io/format-converter/
+- **下载 Android 安装包**：[format-converter-v2.1.0.apk](https://github.com/a9579667-oss/format-converter/releases/download/v2.1.0/format-converter-v2.1.0.apk)（或在 [Releases](https://github.com/a9579667-oss/format-converter/releases) 页面下载）
+
 ## 功能速览
 
 | 输入格式 | 支持程度 | 输出格式 | 支持程度 |
@@ -23,7 +28,7 @@
 
 ### 网页版
 
-直接用浏览器打开 `index.html`，或通过 GitHub Pages 访问。点击或拖拽文件 → 选择输出格式与选项 → 保存。
+直接用浏览器打开 [在线版](https://a9579667-oss.github.io/format-converter/) 或本地的 `index.html`。点击或拖拽文件 → 选择输出格式与选项 → 保存。
 
 选项说明：
 
