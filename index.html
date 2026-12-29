@@ -1,0 +1,1325 @@
+<!-- ============================================================
+  格式转换器 (File Converter) —— 单文件离线多格式文档互转工具
+  版本: 2.1.0  ·  许可: MIT License
+  支持: EPUB / TXT / Markdown / HTML / FB2 / DOCX / MOBI / PDF 解析，
+        TXT / MD / HTML / EPUB / DOCX / PDF 导出，纯前端自研实现，
+        无任何第三方依赖，可离线使用。
+  --------------------------------------------------------------
+  Copyright (c) 2026 niuma-tools
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in
+  all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+  THE SOFTWARE.
+  ============================================================ -->
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>格式转换器 · 多格式文档互转</title>
+<style>
+:root{
+  --bg:#f4f6fb; --card:#fff; --panel:#f8fafd; --line:#e4e9f2;
+  --text:#1a2234; --muted:#68758c; --accent:#2f6bff; --accent-soft:#eaf1ff;
+  --ok:#16a34a; --ok-soft:#e8f8ef; --err:#e11d48; --err-soft:#fff0f3;
+  --radius:16px; --shadow:0 6px 24px rgba(24,42,84,.06);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;font-size:15px;line-height:1.6}
+.wrap{max-width:640px;margin:0 auto;padding:20px 16px 40px}
+header{padding:6px 2px 18px}
+h1{margin:0;font-size:22px;font-weight:800;letter-spacing:-.3px}
+.sub{margin:6px 0 0;color:var(--muted);font-size:13px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+  box-shadow:var(--shadow);padding:18px;margin-bottom:14px}
+.card h2{margin:0 0 10px;font-size:15px;font-weight:700}
+.drop{border:2px dashed #c6d4f0;border-radius:14px;background:var(--panel);
+  padding:26px 16px;text-align:center;cursor:pointer;transition:.18s}
+.drop:hover,.drop.drag{border-color:var(--accent);background:var(--accent-soft)}
+.drop-icon{width:42px;height:42px;margin:0 auto 10px;border-radius:12px;background:var(--accent-soft);
+  color:var(--accent);display:flex;align-items:center;justify-content:center}
+.drop-icon svg{width:22px;height:22px}
+.drop strong{display:block;font-size:15px}
+.drop span{display:block;margin-top:4px;color:var(--muted);font-size:12px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;border-radius:12px;
+  padding:12px 18px;font-size:15px;font-weight:700;cursor:pointer;font-family:inherit}
+.btn.primary{background:var(--accent);color:#fff;width:100%}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.ghost{background:var(--panel);color:var(--accent);border:1px solid var(--line)}
+.fmt-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.fmt-chip{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:10px;
+  background:var(--panel);padding:8px 12px;font-size:13px;font-weight:600;cursor:pointer;color:var(--muted);transition:.15s}
+.fmt-chip.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+.opts{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.opt{display:flex;align-items:center;gap:7px;font-size:13px;color:var(--muted);cursor:pointer;user-select:none}
+.opt input{width:16px;height:16px;accent-color:var(--accent)}
+#status{margin-top:12px;font-size:13px;color:var(--muted);min-height:20px}
+#status.ok{color:var(--ok)}
+#status.err{color:var(--err)}
+.meta{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0}
+.meta div{background:var(--panel);border-radius:10px;padding:10px 8px;text-align:center}
+.meta span{display:block;font-size:11px;color:var(--muted)}
+.meta strong{display:block;margin-top:2px;font-size:15px;font-variant-numeric:tabular-nums}
+.preview{margin:0;padding:12px;background:var(--panel);border:1px solid var(--line);border-radius:10px;
+  white-space:pre-wrap;word-break:break-word;font-size:12px;line-height:1.7;color:var(--muted);
+  max-height:180px;overflow:auto}
+.tips{margin:0;padding-left:18px;color:var(--muted);font-size:12.5px}
+.tips li{margin:4px 0}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>格式转换器</h1>
+    <p class="sub">离线处理，文件不上传；电子书 / 文档互转，自动识别章节</p>
+  </header>
+
+  <section class="card">
+    <h2>1. 选择文件（自动识别格式）</h2>
+    <div class="drop" id="drop" role="button" tabindex="0">
+      <div class="drop-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M12 18v-6"/><path d="m9 15 3-3 3 3"/></svg></div>
+      <strong id="drop-title">点击选择要转换的文件</strong>
+      <span>EPUB · TXT · MD · HTML · FB2 · DOCX · MOBI/AZW3 · PDF（拖进来也行）</span>
+    </div>
+    <input type="file" id="file" accept=".epub,.txt,.md,.markdown,.html,.htm,.xhtml,.fb2,.docx,.mobi,.azw,.azw3,.prc,.pdf,.log,text/*" hidden>
+    <div class="fmt-row" id="fmt-row">
+      <div class="fmt-chip" data-fmt="txt">TXT 文本</div>
+      <div class="fmt-chip" data-fmt="md">Markdown</div>
+      <div class="fmt-chip" data-fmt="html">HTML 网页</div>
+      <div class="fmt-chip" data-fmt="epub">EPUB 电子书</div>
+      <div class="fmt-chip" data-fmt="docx">DOCX Word</div>
+      <div class="fmt-chip" data-fmt="pdf">PDF（实验）</div>
+    </div>
+    <div class="opts">
+      <label class="opt"><input type="checkbox" id="opt-images" checked>去除图片</label>
+      <label class="opt"><input type="checkbox" id="opt-chapters" checked>保留章节标题</label>
+      <label class="opt"><input type="checkbox" id="opt-blank" checked>段间空一行</label>
+      <label class="opt"><input type="checkbox" id="opt-bom" checked>加 UTF-8 BOM（防乱码）</label>
+    </div>
+    <div class="opts">
+      <label class="opt"><input type="checkbox" id="opt-askpath">保存时每次询问位置（App 内可选任意目录）</label>
+    </div>
+    <div id="status">等待选择文件…</div>
+  </section>
+
+  <section class="card" id="result" hidden>
+    <h2>2. 转换结果</h2>
+    <div class="meta">
+      <div><span>章节数</span><strong id="r-chapters">0</strong></div>
+      <div><span>正文字数</span><strong id="r-chars">0</strong></div>
+      <div><span>输出大小</span><strong id="r-size">0 KB</strong></div>
+    </div>
+    <p class="sub" id="r-name" style="margin:0 0 8px"></p>
+    <pre class="preview" id="r-preview"></pre>
+    <div style="margin-top:14px;display:flex;gap:10px">
+      <button class="btn primary" id="download-btn">保存</button>
+      <button class="btn ghost" id="reset-btn" style="white-space:nowrap">换一个</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>说明</h2>
+    <ul class="tips">
+      <li><b>完整支持</b>：EPUB、TXT、Markdown、HTML/XHTML、FB2、DOCX 的解析与导出；按目录 / 标题自动分章。</li>
+      <li><b>尽力解析</b>：MOBI/AZW3（Kindle 旧格式，仅支持无 DRM、PalmDOC 压缩）；PDF（仅文字型，扫描版和复杂字体可能乱码或失败）。</li>
+      <li><b>去除图片可选</b>：默认去除所有图片与插图；关闭后以「［图片］」占位符保留位置。</li>
+      <li>PDF 输出使用内置宋体引用，部分阅读器需自带中文字体支持，属实验功能。</li>
+      <li>不支持加密 / DRM 文件；纯本地浏览器解析，不联网、不上传，可离线使用。</li>
+    </ul>
+    <p class="sub" id="app-ver" style="margin:10px 0 0"></p>
+  </section>
+</div>
+
+<script>
+/* ============ 纯 JS ZIP 解压（Store + Deflate，兼容老 WebView） ============ */
+var LBASE=[3,4,5,6,7,8,9,10,11,13,15,17,19,23,27,31,35,43,51,59,67,83,99,115,131,163,195,227,258];
+var LEXT=[0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,0];
+var DBASE=[1,2,3,4,5,7,9,13,17,25,33,49,65,97,129,193,257,385,513,769,1025,1537,2049,3073,4097,6145,8193,12289,16385,24577];
+var DEXT=[0,0,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,13,13];
+var CLORDER=[16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15];
+
+function utf8Decode(bytes){
+  try{return new TextDecoder('utf-8').decode(bytes);}catch(e){
+    var s='';for(var i=0;i<bytes.length;i++)s+=String.fromCharCode(bytes[i]);
+    return decodeURIComponent(escape(s));
+  }
+}
+function utf8Encode(s){
+  try{return new TextEncoder().encode(s);}catch(e){
+    var out=[];s=unescape(encodeURIComponent(s));
+    for(var i=0;i<s.length;i++)out.push(s.charCodeAt(i)&0xff);
+    return new Uint8Array(out);
+  }
+}
+function asciiBytes(s){var out=new Uint8Array(s.length);for(var i=0;i<s.length;i++)out[i]=s.charCodeAt(i)&0xff;return out;}
+function latin1Str(u8){
+  var s='',CH=0x8000;
+  for(var i=0;i<u8.length;i+=CH)s+=String.fromCharCode.apply(null,u8.subarray(i,Math.min(i+CH,u8.length)));
+  return s;
+}
+function decodeBytes(bytes,enc){
+  try{return new TextDecoder(enc).decode(bytes);}catch(e){return null;}
+}
+function inflateRaw(src,expected){
+  var pos=0,bitBuf=0,bitCnt=0;
+  function bits(n){
+    while(bitCnt<n){
+      if(pos>=src.length)throw new Error('压缩数据不完整');
+      bitBuf|=src[pos++]<<bitCnt;bitCnt+=8;
+    }
+    var v=bitBuf&((1<<n)-1);bitBuf>>>=n;bitCnt-=n;return v;
+  }
+  function construct(huff){
+    var count=new Int32Array(16),i;
+    for(i=0;i<huff.length;i++)count[huff[i]]++;
+    count[0]=0;
+    var offs=new Int32Array(16);
+    for(i=1;i<16;i++)offs[i]=offs[i-1]+count[i-1];
+    var symbol=new Int32Array(huff.length);
+    for(i=0;i<huff.length;i++)if(huff[i])symbol[offs[huff[i]]++]=i;
+    return {count:count,symbol:symbol};
+  }
+  function decodeSym(tree){
+    var code=0,first=0,index=0;
+    for(var len=1;len<=15;len++){
+      code|=bits(1);
+      var count=tree.count[len];
+      if(code-count<first)return tree.symbol[index+(code-first)];
+      index+=count;first=(first+count)<<1;code<<=1;
+    }
+    throw new Error('Huffman 解码失败');
+  }
+  var out=new Uint8Array(Math.max(1024,expected||0)),outLen=0;
+  function ensure(n){
+    if(outLen+n>out.length){
+      var nw=new Uint8Array(Math.max(out.length*2,outLen+n+4096));
+      nw.set(out.subarray(0,outLen));out=nw;
+    }
+  }
+  var final;
+  do{
+    final=bits(1);
+    var type=bits(2);
+    if(type===0){
+      bitBuf=0;bitCnt=0;
+      var len=src[pos]|(src[pos+1]<<8),nlen=src[pos+2]|(src[pos+3]<<8);
+      pos+=4;
+      if((len^0xffff)!==nlen)throw new Error('ZIP 数据块长度错误');
+      ensure(len);out.set(src.subarray(pos,pos+len),outLen);outLen+=len;pos+=len;
+    }else if(type===1||type===2){
+      var litTree,distTree;
+      if(type===1){
+        var ll=new Uint8Array(288),dl=new Uint8Array(32),i;
+        for(i=0;i<144;i++)ll[i]=8;for(;i<256;i++)ll[i]=9;for(;i<280;i++)ll[i]=7;for(;i<288;i++)ll[i]=8;
+        for(i=0;i<32;i++)dl[i]=5;
+        litTree=construct(ll);distTree=construct(dl);
+      }else{
+        var hlit=bits(5)+257,hdist=bits(5)+1,hclen=bits(4)+4;
+        var cl=new Uint8Array(19),i;
+        for(i=0;i<hclen;i++)cl[CLORDER[i]]=bits(3);
+        var clTree=construct(cl);
+        var lens=new Uint8Array(hlit+hdist),idx=0;
+        while(idx<lens.length){
+          var sym=decodeSym(clTree);
+          if(sym<16)lens[idx++]=sym;
+          else if(sym===16){var rep=bits(2)+3,prev=lens[idx-1];while(rep--)lens[idx++]=prev;}
+          else if(sym===17){var rep=bits(3)+3;while(rep--)lens[idx++]=0;}
+          else{var rep=bits(7)+11;while(rep--)lens[idx++]=0;}
+        }
+        litTree=construct(lens.subarray(0,hlit));
+        distTree=construct(lens.subarray(hlit));
+      }
+      for(;;){
+        var sym=decodeSym(litTree);
+        if(sym<256){ensure(1);out[outLen++]=sym;}
+        else if(sym===256)break;
+        else{
+          var li=sym-257;
+          if(li>=LBASE.length)throw new Error('无效长度码');
+          var length=LBASE[li]+bits(LEXT[li]);
+          var ds=decodeSym(distTree);
+          if(ds>=DBASE.length)throw new Error('无效距离码');
+          var dist=DBASE[ds]+bits(DEXT[ds]);
+          if(dist>outLen)throw new Error('无效回溯距离');
+          ensure(length);
+          for(var k=0;k<length;k++){out[outLen]=out[outLen-dist];outLen++;}
+        }
+      }
+    }else throw new Error('不支持的 ZIP 压缩块类型');
+  }while(!final);
+  return out.subarray(0,outLen);
+}
+function zlibInflate(src,expected){
+  // zlib 流 = 2 字节头 + raw deflate；容错：头不对就当 raw
+  if(src.length>2&&(src[0]&0x0f)===8&&((src[0]<<8|src[1])%31)===0){
+    return inflateRaw(src.subarray(2),expected);
+  }
+  return inflateRaw(src,expected);
+}
+
+function parseZip(buf){
+  var dv=new DataView(buf),u8=new Uint8Array(buf),eocd=-1;
+  for(var i=u8.length-22;i>=Math.max(0,u8.length-65557);i--){
+    if(dv.getUint32(i,true)===0x06054b50){eocd=i;break;}
+  }
+  if(eocd<0)throw new Error('不是有效的 ZIP 文件');
+  var count=dv.getUint16(eocd+10,true),cdOff=dv.getUint32(eocd+16,true),p=cdOff;
+  var entries={};
+  for(var n=0;n<count;n++){
+    if(p+46>u8.length||dv.getUint32(p,true)!==0x02014b50)throw new Error('ZIP 目录损坏');
+    var method=dv.getUint16(p+10,true);
+    var compSize=dv.getUint32(p+20,true);
+    var uncompSize=dv.getUint32(p+24,true);
+    var nameLen=dv.getUint16(p+28,true);
+    var extraLen=dv.getUint16(p+30,true);
+    var commentLen=dv.getUint16(p+32,true);
+    var localOff=dv.getUint32(p+42,true);
+    var name=utf8Decode(u8.subarray(p+46,p+46+nameLen));
+    entries[name]={method:method,compSize:compSize,uncompSize:uncompSize,localOff:localOff};
+    p+=46+nameLen+extraLen+commentLen;
+  }
+  return {dv:dv,u8:u8,entries:entries};
+}
+function readEntry(zip,name){
+  var e=zip.entries[name];
+  if(!e)return null;
+  var off=e.localOff;
+  if(zip.dv.getUint32(off,true)!==0x04034b50)throw new Error('ZIP 条目损坏: '+name);
+  var nameLen=zip.dv.getUint16(off+26,true),extraLen=zip.dv.getUint16(off+28,true);
+  var start=off+30+nameLen+extraLen;
+  var raw=zip.u8.subarray(start,start+e.compSize);
+  if(e.method===0)return raw;
+  if(e.method===8)return inflateRaw(raw,e.uncompSize);
+  throw new Error('不支持的压缩方式 '+e.method);
+}
+function findEntry(zip,re){
+  for(var k in zip.entries)if(re.test(k))return k;
+  return null;
+}
+function resolvePath(base,href){
+  try{
+    href=decodeURIComponent(href.split('#')[0]);
+  }catch(e){href=href.split('#')[0];}
+  var bp=base.split('/');bp.pop();
+  var parts=href.split('/');
+  for(var i=0;i<parts.length;i++){
+    var seg=parts[i];
+    if(seg===''||seg==='.')continue;
+    if(seg==='..')bp.pop();else bp.push(seg);
+  }
+  return bp.join('/');
+}
+
+/* ============ ZIP 写入（仅 STORED，供 EPUB/DOCX 导出） ============ */
+var CRC_TABLE=(function(){
+  var t=new Int32Array(256);
+  for(var n=0;n<256;n++){var c=n;for(var k=0;k<8;k++)c=(c&1)?(0xEDB88320^(c>>>1)):(c>>>1);t[n]=c;}
+  return t;
+})();
+function crc32(u8){
+  var c=-1;
+  for(var i=0;i<u8.length;i++)c=CRC_TABLE[(c^u8[i])&0xff]^(c>>>8);
+  return (c^-1)>>>0;
+}
+function zipCreate(files){
+  var parts=[],central=[],offset=0;
+  function u16(v){return new Uint8Array([v&255,(v>>>8)&255]);}
+  function u32(v){return new Uint8Array([v&255,(v>>>8)&255,(v>>>16)&255,(v>>>24)&255]);}
+  files.forEach(function(f){
+    var nameB=asciiBytes(f.name),crc=crc32(f.data),size=f.data.length;
+    var start=offset;
+    var head=[u32(0x04034b50),u16(20),u16(0),u16(0),u16(0),u16(0),u32(crc),u32(size),u32(size),u16(nameB.length),u16(0)];
+    head.forEach(function(b){parts.push(b);offset+=b.length;});
+    parts.push(nameB);offset+=nameB.length;
+    parts.push(f.data);offset+=size;
+    var cd=[u32(0x02014b50),u16(20),u16(20),u16(0),u16(0),u16(0),u16(0),u32(crc),u32(size),u32(size),
+            u16(nameB.length),u16(0),u16(0),u16(0),u16(0),u32(0),u32(start)];
+    central.push({head:cd,name:nameB});
+  });
+  var cdStart=offset;
+  central.forEach(function(c){
+    c.head.forEach(function(b){parts.push(b);offset+=b.length;});
+    parts.push(c.name);offset+=c.name.length;
+  });
+  parts.push(u32(0x06054b50));parts.push(u16(0));parts.push(u16(0));
+  parts.push(u16(central.length));parts.push(u16(central.length));
+  parts.push(u32(offset-cdStart));parts.push(u32(cdStart));parts.push(u16(0));
+  return new Blob(parts,{type:'application/octet-stream'});
+}
+
+/* ============ HTML 提取（共用） ============ */
+var MEDIA_TAGS={IMG:1,SVG:1,IMAGE:1,PICTURE:1,SOURCE:1,CANVAS:1,VIDEO:1,AUDIO:1,
+  OBJECT:1,EMBED:1,IFRAME:1};
+var ALWAYS_SKIP={SCRIPT:1,STYLE:1,HEAD:1,META:1,LINK:1,NAV:1,FIGCAPTION:1,HR:1,
+  FORM:1,BUTTON:1,INPUT:1,SELECT:1,TEXTAREA:1};
+var SKIP_TAGS={IMG:1,SVG:1,IMAGE:1,PICTURE:1,SOURCE:1,CANVAS:1,VIDEO:1,AUDIO:1,
+  OBJECT:1,EMBED:1,IFRAME:1,SCRIPT:1,STYLE:1,HEAD:1,META:1,LINK:1,NAV:1,FIGCAPTION:1,HR:1,
+  FORM:1,BUTTON:1,INPUT:1,SELECT:1,TEXTAREA:1,FIGURE:1};
+var BLOCK_TAGS={P:1,DIV:1,SECTION:1,ARTICLE:1,HEADER:1,FOOTER:1,MAIN:1,ASIDE:1,BLOCKQUOTE:1,
+  H1:1,H2:1,H3:1,H4:1,H5:1,H6:1,LI:1,UL:1,OL:1,TR:1,TABLE:1,DT:1,DD:1,PRE:1,TITLE:1,BR:1};
+function nodeTextHasLetters(node){
+  if(!node)return false;
+  if(node.nodeType===3)return /[\u4e00-\u9fffA-Za-z0-9]/.test(node.nodeValue||'');
+  if(node.nodeType!==1)return false;
+  var tag=node.tagName.toUpperCase();
+  if(SKIP_TAGS[tag])return false;
+  for(var ch=node.firstChild;ch;ch=ch.nextSibling)if(nodeTextHasLetters(ch))return true;
+  return false;
+}
+function cleanText(s){
+  s=s.replace(/\r\n?/g,'\n').replace(/[ \t]+/g,' ')
+     .replace(/ *\n */g,'\n').replace(/\n{3,}/g,'\n\n');
+  var lines=s.split('\n').map(function(l){return l.trim();});
+  var out=[],blankPending=false;
+  for(var i=0;i<lines.length;i++){
+    var l=lines[i];
+    if(!l){if(out.length)blankPending=true;continue;}
+    if(blankPending){out.push('');blankPending=false;}
+    out.push(l);
+  }
+  return out.join('\n').trim();
+}
+function xmlAttr(el,name){
+  if(!el)return '';
+  return el.getAttribute(name)||el.getAttributeNS(null,name)||'';
+}
+
+/* 从 HTML DOM 按标题切章，返回 [{title,text}]；text 内以 \n 分段
+   opts.removeImages=true（默认）去除图片；false 时以［图片］占位 */
+function htmlToChapters(root,opts){
+  opts=opts||{};
+  var removeImages=opts.removeImages!==false;
+  var chapters=[],cur={title:'',buf:[]};
+  function flush(){
+    var t=cleanText(cur.buf.join(''));
+    if(t||cur.title)chapters.push({title:cur.title,text:t});
+  }
+  function walk(node){
+    for(var ch=node.firstChild;ch;ch=ch.nextSibling){
+      if(ch.nodeType===3){cur.buf.push(ch.nodeValue.replace(/\u00a0/g,' '));continue;}
+      if(ch.nodeType!==1)continue;
+      var tag=ch.tagName.toUpperCase();
+      if(ALWAYS_SKIP[tag])continue;
+      if(MEDIA_TAGS[tag]||tag==='FIGURE'){
+        if(removeImages)continue;
+        var alt=(ch.getAttribute&&ch.getAttribute('alt'))||'';
+        cur.buf.push('［图片'+(alt?'：'+alt:'')+'］\n\n');
+        continue;
+      }
+      var cls=(ch.getAttribute&&ch.getAttribute('class'))||'';
+      var role=(ch.getAttribute&&ch.getAttribute('role'))||'';
+      var isImageBox=/\b(illustration|illust|image-wrap|imagebox|img-box|cover-image|figure|figcaption|photo)\b/i.test(cls)
+         ||role==='img';
+      if(isImageBox){
+        if(removeImages)continue;
+        cur.buf.push('［图片］\n\n');
+        continue;
+      }
+      if(removeImages&&!nodeTextHasLetters(ch))continue;
+      if(/^H[1-3]$/.test(tag)){
+        flush();
+        cur={title:ch.textContent.trim(),buf:[]};
+        continue;
+      }
+      walk(ch);
+      if(BLOCK_TAGS[tag])cur.buf.push('\n\n');
+    }
+  }
+  walk(root);
+  flush();
+  return chapters;
+}
+
+/* ============ 各格式解析 → 统一文档模型 {title, chapters:[{title,text}]} ============ */
+function parseEpub(buf,fileName,opts){
+  var zip=parseZip(buf);
+  var containerName=zip.entries['META-INF/container.xml']?'META-INF/container.xml':findEntry(zip,/container\.xml$/);
+  if(!containerName)throw new Error('找不到 META-INF/container.xml，可能不是标准 EPUB');
+  var containerDoc=new DOMParser().parseFromString(utf8Decode(readEntry(zip,containerName)),'application/xml');
+  var rootEl=containerDoc.getElementsByTagName('rootfile')[0];
+  if(!rootEl)throw new Error('container.xml 里找不到 rootfile');
+  var opfPath=xmlAttr(rootEl,'full-path');
+  var opf=new DOMParser().parseFromString(utf8Decode(readEntry(zip,opfPath)),'application/xml');
+  if(opf.getElementsByTagName('parsererror').length)throw new Error('OPF 文件解析失败');
+  var titleEl=opf.getElementsByTagNameNS('*','title')[0];
+  var bookTitle=(titleEl&&titleEl.textContent||'').trim()||(fileName||'书籍').replace(/\.epub$/i,'');
+
+  var manifest={};
+  var items=opf.getElementsByTagName('item');
+  for(var i=0;i<items.length;i++){
+    var it=items[i],id=xmlAttr(it,'id'),href=xmlAttr(it,'href'),mt=xmlAttr(it,'media-type');
+    if(id)manifest[id]={path:resolvePath(opfPath,href),type:mt};
+  }
+  var navTitles={};
+  for(var id in manifest)if(manifest[id].type==='application/x-dtbncx+xml'){
+    var ncxBytes=readEntry(zip,manifest[id].path);
+    if(ncxBytes){
+      var ncx=new DOMParser().parseFromString(utf8Decode(ncxBytes),'application/xml');
+      var nps=ncx.getElementsByTagName('navPoint');
+      for(var j=0;j<nps.length;j++){
+        var np=nps[j],cEl=np.getElementsByTagName('content')[0],tEl=np.getElementsByTagName('text')[0];
+        var src=cEl?xmlAttr(cEl,'src'):'';
+        var lbl=tEl?tEl.textContent.trim():'';
+        if(src){
+          var target=resolvePath(manifest[id].path,src.split('#')[0]);
+          if(!navTitles[target])navTitles[target]=lbl;
+        }
+      }
+    }
+  }
+  for(var mid in manifest){
+    var m=manifest[mid];
+    if(m.type==='application/xhtml+xml'&&/nav/i.test(mid)){
+      var nb=readEntry(zip,m.path);
+      if(nb){
+        var nd=new DOMParser().parseFromString(utf8Decode(nb),'text/html');
+        var links=nd.querySelectorAll('nav a[href]');
+        for(var li=0;li<links.length;li++){
+          var target=resolvePath(m.path,(links[li].getAttribute('href')||'').split('#')[0]);
+          if(target&&!navTitles[target])navTitles[target]=links[li].textContent.trim();
+        }
+      }
+    }
+  }
+  var spine=opf.getElementsByTagName('itemref'),chapters=[];
+  for(var si=0;si<spine.length;si++){
+    var idref=xmlAttr(spine[si],'idref');
+    var item=manifest[idref];
+    if(!item||!/html|xml/i.test(item.type||''))continue;
+    var bytes=readEntry(zip,item.path);
+    if(!bytes)continue;
+    var doc=new DOMParser().parseFromString(utf8Decode(bytes),'text/html');
+    var body=doc.body||doc.documentElement;
+    if(!body)continue;
+    var chs=htmlToChapters(body,opts);
+    if(!chs.length)continue;
+    var chTitle=navTitles[item.path]||(doc.title||'').trim();
+    if(chs.length===1&&!chs[0].title&&chTitle)chs[0].title=chTitle;
+    for(var ci=0;ci<chs.length;ci++)chapters.push(chs[ci]);
+  }
+  if(!chapters.length)throw new Error('没有提取到正文，请确认这是未加密的文字型 EPUB');
+  return {title:bookTitle,chapters:chapters};
+}
+
+function htmlFileToDoc(buf,fileName,opts){
+  var html=decodeBytes(buf,'utf-8')||latin1Str(buf);
+  var doc=new DOMParser().parseFromString(html,'text/html');
+  var body=doc.body||doc.documentElement;
+  var chapters=htmlToChapters(body,opts);
+  if(!chapters.length)throw new Error('没有提取到正文内容');
+  var title=(doc.title||'').trim();
+  if(!title&&chapters[0].title)title=chapters[0].title;
+  if(!title)title=(fileName||'文档').replace(/\.[^.]+$/,'');
+  return {title:title,chapters:chapters};
+}
+
+var CH_REG=/^\s*(第\s*[0-9零一二三四五六七八九十百千万两]+\s*[章节回卷部集篇幕]|Chapter\s+\d+|CHAPTER\s+[IVXLC\d]+|序章|楔子|引子|前言|后记|尾声|终章|番外[篇]?)(\s*[：:.．\s].{0,60})?\s*$/;
+function isChapterLine(l){return l.length<=70&&CH_REG.test(l);}
+function parseTxtLike(buf,fileName,asMd){
+  var s=decodeBytes(buf,'utf-8');
+  if(!s||countBad(s)>s.length*0.005){
+    var g=decodeBytes(buf,'gbk');
+    if(g&&countBad(g)<=countBad(s||''))s=g;
+  }
+  s=(s||'').replace(/\r\n?/g,'\n');
+  var lines=s.split('\n').map(function(l){return l.replace(/\u00a0/g,' ').trim();});
+  var title=(fileName||'文本').replace(/\.[^.]+$/,'');
+  var chapters=[],cur={title:'',lines:[]};
+  function flush(){
+    var text=cleanText(cur.lines.join('\n'));
+    if(text)chapters.push({title:cur.title,text:text});
+    else if(cur.title&&!chapters.length)chapters.push({title:cur.title,text:''});
+  }
+  var seenMark=false,titleSet=false;
+  for(var i=0;i<lines.length;i++){
+    var l=lines[i];
+    if(!l)continue;
+    var mark=null,level=2;
+    if(asMd){
+      var m=/^(#{1,3})\s+(.*)$/.exec(l);
+      if(m){mark=m[2].trim();level=m[1].length;}
+    }else if(isChapterLine(l)){
+      mark=l;
+    }
+    if(mark!==null){
+      // MD 的一级标题（#）且尚未定书名 → 作为书名
+      if(asMd&&level===1&&!seenMark&&!titleSet&&!cur.lines.length){
+        title=mark;titleSet=true;seenMark=true;
+        continue;
+      }
+      flush();
+      cur={title:mark,lines:[]};
+      seenMark=true;
+      continue;
+    }
+    // 文件开头单独一行像标题的短行 → 书名
+    if(!seenMark&&!titleSet&&chapters.length===0&&cur.lines.length===0&&i<3&&l.length<=30&&!/[。！？！?，,.]$/.test(l)){
+      title=l;titleSet=true;
+      continue;
+    }
+    cur.lines.push(l);
+  }
+  flush();
+  if(!chapters.length){
+    var all=cleanText(lines.join('\n'));
+    if(!all)throw new Error('文件是空的或没有可提取的文本');
+    chapters=[{title:'',text:all}];
+  }
+  return {title:title,chapters:chapters};
+}
+function countBad(s){var n=0,idx=-1;while((idx=s.indexOf('\ufffd',idx+1))>=0)n++;return n;}
+
+function parseFb2(buf,fileName,opts){
+  opts=opts||{};
+  var s=decodeBytes(buf,'utf-8');
+  if(!s||countBad(s)>s.length*0.005)s=decodeBytes(buf,'windows-1251')||decodeBytes(buf,'gbk')||latin1Str(buf);
+  var doc=new DOMParser().parseFromString(s,'application/xml');
+  if(doc.getElementsByTagName('parsererror').length)throw new Error('FB2 文件解析失败');
+  function ln(el){return (el.localName||el.nodeName||'').split(':').pop();}
+  function tagAll(root,name){
+    var out=[],all=root.getElementsByTagNameNS('*','*');
+    for(var i=0;i<all.length;i++)if(ln(all[i])===name)out.push(all[i]);
+    return out;
+  }
+  var bt=tagAll(doc,'book-title')[0];
+  var title=(bt&&bt.textContent.trim())||(fileName||'书籍').replace(/\.fb2$/i,'');
+  var bodies=tagAll(doc,'body');
+  if(!bodies.length)throw new Error('FB2 里找不到 body');
+  var chapters=[];
+  function sectionText(sec){
+    var parts=[];
+    var kids=sec.childNodes?sec.childNodes:[];
+    for(var i=0;i<kids.length;i++){
+      var k=kids[i];
+      if(k.nodeType!==1)continue;
+      if(ln(k)==='p'||ln(k)==='poem'||ln(k)==='cite'||ln(k)==='subtitle'){
+        var t=cleanText(k.textContent||'');
+        if(!t)continue;
+        if(!opts.removeImages&&k.getElementsByTagNameNS){
+          var ims=k.getElementsByTagNameNS('*','image');
+          if(ims.length)t+='［图片］';
+        }
+        parts.push(t);
+      }
+    }
+    return parts;
+  }
+  function walk(sec){
+    var title='',self=[];
+    var kids=sec.childNodes?sec.childNodes:[];
+    for(var i=0;i<kids.length;i++){
+      var k=kids[i];
+      if(k.nodeType!==1)continue;
+      var n=ln(k);
+      if(n==='title'){
+        title=cleanText(k.textContent||'').split('\n')[0]||'';
+      }else if(n==='section'){
+        walk(k);
+      }else{
+        self.push(k);
+      }
+    }
+    var text=cleanText(self.map(function(el){return el.textContent||'';}).join('\n\n'));
+    if(text||title)chapters.push({title:title,text:text});
+  }
+  var body=bodies[0];
+  var topSections=tagAll(body,'section');
+  if(topSections.length){
+    // 只遍历顶层 section（walk 内部会递归处理嵌套）
+    var topLevel=topSections.filter(function(sec){
+      var p=sec.parentNode;return !p||ln(p)!=='section';
+    });
+    topLevel.forEach(walk);
+  }else{
+    var text=cleanText(body.textContent||'');
+    if(text)chapters.push({title:'',text:text});
+  }
+  if(!chapters.length)throw new Error('没有提取到正文内容');
+  return {title:title,chapters:chapters};
+}
+
+function parseDocx(buf,fileName){
+  var zip=parseZip(buf);
+  var docName=zip.entries['word/document.xml']?'word/document.xml':findEntry(zip,/word\/document\d*\.xml$/);
+  if(!docName)throw new Error('不是有效的 DOCX（找不到 word/document.xml）');
+  var xml=utf8Decode(readEntry(zip,docName));
+  var doc=new DOMParser().parseFromString(xml,'application/xml');
+  var title='';
+  if(zip.entries['docProps/core.xml']){
+    try{
+      var core=new DOMParser().parseFromString(utf8Decode(readEntry(zip,'docProps/core.xml')),'application/xml');
+      var tEl=core.getElementsByTagNameNS('*','title')[0];
+      if(tEl&&tEl.textContent.trim())title=tEl.textContent.trim();
+    }catch(e){}
+  }
+  var paras=[],chapters=[],curTitle='';
+  function ln(el){return (el.localName||el.nodeName||'').split(':').pop();}
+  var all=doc.getElementsByTagNameNS('*','p');
+  for(var i=0;i<all.length;i++){
+    var p=all[i],text='',style='';
+    var kids=p.getElementsByTagNameNS('*','t');
+    for(var j=0;j<kids.length;j++)text+=kids[j].textContent;
+    text=text.replace(/\u00a0/g,' ').trim();
+    var ps=p.getElementsByTagNameNS('*','pStyle');
+    if(ps.length)style=ps[0].getAttributeNS('*','val')||xmlAttr(ps[0],'w:val')||'';
+    if(!text)continue;
+    if(/^Heading/i.test(style)||/^标题/.test(style)){
+      if(paras.length){chapters.push({title:curTitle,text:cleanText(paras.join('\n'))});paras=[];}
+      curTitle=text;
+    }else{
+      paras.push(text);
+    }
+  }
+  if(paras.length)chapters.push({title:curTitle,text:cleanText(paras.join('\n'))});
+  chapters=chapters.filter(function(c){return c.text||c.title;});
+  if(!chapters.length)throw new Error('DOCX 里没有提取到文本');
+  if(!title)title=(fileName||'文档').replace(/\.docx$/i,'');
+  return {title:title,chapters:chapters};
+}
+
+/* ---- MOBI / AZW3（PalmDOC 压缩，尽力解析） ---- */
+function palmdocDecompress(src){
+  var out=[],i=0,n=src.length;
+  while(i<n){
+    var b=src[i++];
+    if(b===0)out.push(0);
+    else if(b<=8){for(var j=0;j<b&&i<n;j++)out.push(src[i++]);}
+    else if(b<0x80)out.push(b);
+    else if(b<0xC0){
+      if(i>=n)break;
+      var b2=src[i++];
+      var dist=((b<<8|b2)>>3)&0x7FF,len=(b2&7)+3;
+      for(var k=0;k<len;k++)out.push(out[out.length-dist]);
+    }else{out.push(32);out.push(b^0x80);}
+  }
+  return Uint8Array.from(out);
+}
+function sizeOfTrailingEntry(u8,end){
+  var bitpos=0,result=0;
+  if(end<=0)return 0;
+  for(;;){
+    var v=u8[end-1];
+    result|=(v&0x7F)<<bitpos;
+    bitpos+=7;end--;
+    if((v&0x80)!==0||bitpos>=28||end===0)return result;
+  }
+}
+function trimTrailing(u8,flags){
+  var end=u8.length,bit;
+  for(bit=15;bit>=1;bit--){
+    if(flags&(1<<bit)){
+      var num=sizeOfTrailingEntry(u8,end);
+      end-=num;
+      if(end<0)end=0;
+    }
+  }
+  if(flags&1&&end>0){
+    var n=(u8[end-1]&3)+1;
+    end-=n;if(end<0)end=0;
+  }
+  return u8.subarray(0,end);
+}
+function parseMobi(buf,fileName,opts){
+  var u8=new Uint8Array(buf),dv=new DataView(buf);
+  if(u8.length<80)throw new Error('文件太小，不是 MOBI');
+  if(String.fromCharCode(u8[60],u8[61],u8[62],u8[63],u8[64],u8[65],u8[66],u8[67])!=='BOOKMOBI')
+    throw new Error('不是有效的 MOBI/AZW 文件');
+  var recCount=dv.getUint16(76);
+  function recOff(i){return dv.getUint32(78+i*8);}
+  var r0=recOff(0);
+  var compression=dv.getUint16(r0);
+  var textRecCount=dv.getUint16(r0+4);
+  var encryption=dv.getUint16(r0+8);
+  if(encryption!==0)throw new Error('该 MOBI 已加密（DRM），无法解析');
+  if(compression===17480)throw new Error('暂不支持 HUFF/CDIC 压缩的 MOBI，请先用 Calibre 转成 EPUB');
+  if(compression!==1&&compression!==2)throw new Error('未知压缩方式 '+compression);
+  if(String.fromCharCode(u8[r0+12],u8[r0+13],u8[r0+14],u8[r0+15])!=='MOBI')throw new Error('找不到 MOBI 头');
+  var headerLen=dv.getUint32(r0+16);
+  var codepage=dv.getUint32(r0+24);   // text encoding (65001=UTF-8)
+  var mobiVer=dv.getUint32(r0+32);    // file version
+  var fnOff=dv.getUint32(r0+84),fnLen=dv.getUint32(r0+88);
+  var title='';
+  if(fnOff&&fnLen&&r0+fnOff+fnLen<=u8.length){
+    try{title=utf8Decode(u8.subarray(r0+fnOff,r0+fnOff+fnLen)).trim();}catch(e){}
+  }
+  if(!title)title=(new TextDecoder('latin1')).decode(u8.subarray(0,32)).replace(/[\x00-\x1f]/g,'').trim()||(fileName||'书籍').replace(/\.[^.]+$/,'');
+  var extraFlags=0;
+  if(headerLen>=0xE4&&r0+16+0xF2+2<=u8.length&&mobiVer>=5){
+    extraFlags=dv.getUint16(r0+16+0xF2);
+    if(mobiVer<6)extraFlags&=~1;
+  }
+  var parts=[];
+  for(var i=1;i<=textRecCount&&i<recCount;i++){
+    var off=recOff(i),end=(i+1<recCount)?recOff(i+1):u8.length;
+    if(end<=off)end=u8.length;
+    var rec=u8.subarray(off,end);
+    var data;
+    if(compression===2)data=palmdocDecompress(rec);
+    else data=Uint8Array.from(rec);
+    if(extraFlags)data=trimTrailing(data,extraFlags);
+    parts.push(data);
+  }
+  var all=[],total=0;
+  parts.forEach(function(p){all.push(p);total+=p.length;});
+  var merged=new Uint8Array(total),pos=0;
+  parts.forEach(function(p){merged.set(p,pos);pos+=p.length;});
+  var htmlStr=(codepage===65001)?utf8Decode(merged):(decodeBytes(merged,'windows-1252')||latin1Str(merged));
+  if(!htmlStr.trim())throw new Error('MOBI 文本为空');
+  var doc=new DOMParser().parseFromString(htmlStr,'text/html');
+  var body=doc.body||doc.documentElement;
+  var chapters=htmlToChapters(body,opts);
+  if(!chapters.length)throw new Error('没有提取到正文（可能是图形版电子书）');
+  return {title:title,chapters:chapters};
+}
+
+/* ---- PDF（文字型尽力解析） ---- */
+function pdfDecodeLiteral(s){
+  // 按 latin1 处理；若看起来是 UTF-8 文本则用 UTF-8
+  var bytes=new Uint8Array(s.length);
+  for(var i=0;i<s.length;i++)bytes[i]=s.charCodeAt(i)&0xff;
+  var u8=decodeBytes(bytes,'utf-8');
+  if(u8&&countBad(u8)===0)return u8;
+  return decodeBytes(bytes,'windows-1252')||s;
+}
+function pdfDecodeHex(hex){
+  hex=hex.replace(/[^0-9A-Fa-f]/g,'');
+  if(hex.length%2)hex+='0';
+  var bytes=new Uint8Array(hex.length/2);
+  for(var i=0;i<bytes.length;i++)bytes[i]=parseInt(hex.substr(i*2,2),16);
+  if(bytes.length>=2&&bytes.length%2===0){
+    var u16=decodeBytes(bytes,'utf-16be');
+    if(u16){
+      var good=0,bad=0;
+      for(var j=0;j<u16.length;j++){
+        var c=u16.charCodeAt(j);
+        if(c===0)bad++;
+        else if(c===9||c===10||c===13||c>=32)good++;
+        else bad++;
+      }
+      if(good>bad*2)return u16;
+    }
+  }
+  return decodeBytes(bytes,'windows-1252')||latin1Str(bytes);
+}
+function pdfExtractContent(content){
+  var text=[],newline=false,buf=[];
+  function flush(){
+    if(buf.length){
+      text.push(buf.join(''));
+      buf=[];
+    }
+    if(newline){text.push('\n');newline=false;}
+  }
+  var i=0,n=content.length;
+  while(i<n){
+    var c=content.charAt(i);
+    if(c===' '||c==='\n'||c==='\r'||c==='\t'){i++;continue;}
+    if(c==='('){
+      var depth=1,s='';i++;
+      while(i<n&&depth>0){
+        var ch=content.charAt(i);
+        if(ch==='\\'){
+          var nx=content.charAt(i+1);
+          if(nx==='n'){s+='\n';i+=2;}
+          else if(nx==='r'){s+='\r';i+=2;}
+          else if(nx==='t'){s+='\t';i+=2;}
+          else if(nx==='b'||nx==='f'){s+=' ';i+=2;}
+          else if(nx>='0'&&nx<='7'){
+            var m=/^[0-7]{1,3}/.exec(content.slice(i+1,i+4));
+            s+=String.fromCharCode(parseInt(m[0],8));
+            i+=1+m[0].length;
+          }
+          else{s+=nx;i+=2;}
+          continue;
+        }
+        if(ch==='(')depth++;
+        else if(ch===')'){depth--;if(depth===0){i++;break;}}
+        s+=ch;i++;
+      }
+      buf.push(pdfDecodeLiteral(s));
+      continue;
+    }
+    if(c==='<'&&content.charAt(i+1)!=='<'){
+      var j=content.indexOf('>',i);
+      if(j<0)break;
+      buf.push(pdfDecodeHex(content.slice(i+1,j)));
+      i=j+1;
+      continue;
+    }
+    if(c==='<'&&content.charAt(i+1)==='<'){i+=2;continue;}
+    if(c==='>'||c==='['||c===']'||c==='/'||c==='{'||c==='}'){i++;continue;}
+    var m2=/^[-+0-9.]+/.exec(content.slice(i,i+16));
+    if(m2){i+=m2[0].length;continue;}
+    var m3=/^[A-Za-z'"*]+/.exec(content.slice(i,i+8));
+    if(m3){
+      var cmd=m3[0];
+      i+=cmd.length;
+      if(cmd==='Tj'||cmd==='TJ'||cmd==="'"||cmd==='"'){
+        if(cmd==="'"||cmd==='"')newline=true;
+        flush();
+      }else if(cmd==='Td'||cmd==='TD'||cmd==='T*'||cmd==='ET'||cmd==='TL'){
+        newline=true;
+        flush();
+      }
+      continue;
+    }
+    i++;
+  }
+  flush();
+  return text.join('').replace(/\u0000/g,'');
+}
+function parsePdf(buf,fileName){
+  var latin=latin1Str(new Uint8Array(buf));
+  var title='';
+  var tm=/\/Title\s*\((([^()\\]|\\.)*)\)/.exec(latin);
+  if(tm)title=pdfDecodeLiteral(tm[1]).trim();
+  if(!title){
+    var th=/\/Title\s*<([0-9A-Fa-f\s]+)>/.exec(latin);
+    if(th)title=pdfDecodeHex(th[1]).trim();
+  }
+  var texts=[],idx=0;
+  for(;;){
+    var si=latin.indexOf('stream',idx);
+    if(si<0)break;
+    var dictStart=Math.max(0,si-600);
+    var dict=latin.slice(dictStart,si);
+    var ei=latin.indexOf('endstream',si);
+    if(ei<0)break;
+    var dataStart=si+6;
+    if(latin.charAt(dataStart)==='\r')dataStart++;
+    if(latin.charAt(dataStart)==='\n')dataStart++;
+    var rawBytes=new Uint8Array(buf,dataStart,ei-dataStart);
+    idx=ei+9;
+    if(!/FlateDecode/.test(dict))continue;
+    var content;
+    try{content=utf8Decode(zlibInflate(rawBytes,0));}catch(e){continue;}
+    if(content.indexOf('BT')<0||(content.indexOf('Tj')<0&&content.indexOf('TJ')<0))continue;
+    if(content.indexOf('CIDInit')>=0)continue; // ToUnicode 映射表
+    var t=pdfExtractContent(content);
+    if(t.trim())texts.push(t);
+  }
+  var full=texts.join('\n').replace(/[ \t]+\n/g,'\n').replace(/\n{3,}/g,'\n\n').trim();
+  if(!full)throw new Error('PDF 里没有提取到文字：可能是扫描版 / 图片型 PDF，或字体加密');
+  var docLike=new DOMParser().parseFromString('<div>'+full.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</div>','text/html');
+  var chapters=[];
+  var lines=full.split('\n');
+  var cur={title:'',lines:[]};
+  for(var li=0;li<lines.length;li++){
+    var l=lines[li].trim();
+    if(isChapterLine(l)){
+      if(cur.lines.length||cur.title)chapters.push({title:cur.title,text:cleanText(cur.lines.join('\n'))});
+      cur={title:l,lines:[]};
+    }else{
+      cur.lines.push(l);
+    }
+  }
+  chapters.push({title:cur.title,text:cleanText(cur.lines.join('\n'))});
+  chapters=chapters.filter(function(c){return c.text;});
+  if(!chapters.length)throw new Error('PDF 里没有有效正文');
+  if(!title)title=(fileName||'文档').replace(/\.pdf$/i,'');
+  return {title:title,chapters:chapters};
+}
+
+/* ---- 格式检测与统一入口 ---- */
+function detectFormat(name,buf){
+  var ext=(name||'').toLowerCase().replace(/^.*\./,'');
+  var u8=buf?new Uint8Array(buf.slice(0,8)):null;
+  if(/^(epub)$/.test(ext))return 'epub';
+  if(/^(txt|md|markdown|log|text)$/.test(ext))return 'txt';
+  if(/^(html|htm|xhtml)$/.test(ext))return 'html';
+  if(/^(fb2|fbz)$/.test(ext))return 'fb2';
+  if(ext==='docx')return 'docx';
+  if(/^(mobi|azw|azw3|prc)$/.test(ext))return 'mobi';
+  if(ext==='pdf')return 'pdf';
+  if(u8&&u8[0]===0x50&&u8[1]===0x4B)return 'zip-magic';
+  if(u8&&u8[0]===0x25&&u8[1]===0x50&&u8[2]===0x44&&u8[3]===0x46)return 'pdf';
+  if(buf&&buf.byteLength>70&&latin1Str(new Uint8Array(buf.slice(60,68)))==='BOOKMOBI')return 'mobi';
+  return 'txt';
+}
+function parseInput(buf,fileName,opts){
+  opts=opts||{};
+  var fmt=detectFormat(fileName,buf);
+  if(fmt==='zip-magic'){
+    var zip;
+    try{zip=parseZip(buf);}catch(e){throw new Error('无法识别该文件格式');}
+    if(zip.entries['META-INF/container.xml']||findEntry(zip,/container\.xml$/))return parseEpub(buf,fileName,opts);
+    if(zip.entries['word/document.xml']||findEntry(zip,/word\/document\d*\.xml$/))return parseDocx(buf,fileName);
+    throw new Error('这是一个 ZIP 压缩包，不是可解析的电子书 / 文档');
+  }
+  switch(fmt){
+    case 'epub':return parseEpub(buf,fileName,opts);
+    case 'html':return htmlFileToDoc(buf,fileName,opts);
+    case 'fb2':return parseFb2(buf,fileName,opts);
+    case 'docx':return parseDocx(buf,fileName);
+    case 'mobi':return parseMobi(buf,fileName,opts);
+    case 'pdf':return parsePdf(buf,fileName);
+    default:
+      if(/\.md$/i.test(fileName||''))return parseTxtLike(buf,fileName,true);
+      return parseTxtLike(buf,fileName,false);
+  }
+}
+
+/* ============ 渲染输出 ============ */
+function escXml(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function docChars(doc){
+  var n=0;
+  doc.chapters.forEach(function(c){n+=(c.title||'').length+c.text.replace(/\s/g,'').length;});
+  return n;
+}
+function renderText(doc,opts){
+  var sep=opts.blank?'\n\n':'\n',out=[];
+  if(doc.title)out.push(doc.title);
+  doc.chapters.forEach(function(c){
+    var body=(opts.blank?c.text:c.text.replace(/\n{2,}/g,'\n'));
+    if(!body)return;
+    if(opts.chapters!==false&&c.title){
+      if(out.length)out.push('');
+      out.push(c.title);
+      out.push('');
+    }else if(out.length){
+      out.push('');
+    }
+    out.push(body);
+  });
+  return out.join(sep).replace(/\n{3,}/g,opts.blank?'\n\n\n':'\n\n').trim();
+}
+function renderMd(doc,opts){
+  var out=[];
+  if(doc.title)out.push('# '+doc.title);
+  doc.chapters.forEach(function(c){
+    if(!c.text&&!c.title)return;
+    if(c.title&&opts.chapters!==false)out.push('## '+c.title);
+    out.push(c.text.replace(/\n/g,opts.blank?'\n\n':'\n'));
+  });
+  return out.join('\n\n').trim();
+}
+function renderHtmlDoc(doc,opts){
+  var body='';
+  if(doc.title)body+='<h1>'+escXml(doc.title)+'</h1>\n';
+  doc.chapters.forEach(function(c){
+    if(!c.text&&!c.title)return;
+    if(c.title&&opts.chapters!==false)body+='<h2>'+escXml(c.title)+'</h2>\n';
+    c.text.split('\n').forEach(function(p){
+      if(p)body+='<p>'+escXml(p)+'</p>\n';
+    });
+  });
+  return '<!DOCTYPE html>\n<html lang="zh-CN"><head><meta charset="utf-8"><title>'+escXml(doc.title)+
+    '</title><style>body{max-width:720px;margin:40px auto;padding:0 20px;font:16px/1.8 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:#222}h1{font-size:26px}h2{font-size:20px;border-left:4px solid #2f6bff;padding-left:10px;margin-top:2em}</style></head><body>\n'+
+    body+'</body></html>';
+}
+function renderEpub(doc,opts){
+  var files=[];
+  var uuid='urn:uuid:'+Date.now().toString(16)+'-'+Math.random().toString(16).slice(2,10)+'-book';
+  files.push({name:'mimetype',data:asciiBytes('application/epub+zip')});
+  files.push({name:'META-INF/container.xml',data:utf8Encode(
+    '<?xml version="1.0" encoding="UTF-8"?>\n<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>')});
+  var manifest='',spine='',nav='',idmap=[];
+  doc.chapters.forEach(function(c,i){
+    var id='ch'+(i+1),fname='ch'+(i+1)+'.xhtml';
+    var body='';
+    if(c.title&&opts.chapters!==false)body+='<h2>'+escXml(c.title)+'</h2>\n';
+    c.text.split('\n').forEach(function(p){if(p)body+='<p>'+escXml(p)+'</p>\n';});
+    var xhtml='<?xml version="1.0" encoding="UTF-8"?>\n<html xmlns="http://www.w3.org/1999/xhtml"><head><title>'+
+      escXml(c.title||doc.title)+'</title><link rel="stylesheet" type="text/css" href="style.css"/></head><body>\n'+body+'</body></html>';
+    files.push({name:'OEBPS/'+fname,data:utf8Encode(xhtml)});
+    manifest+='<item id="'+id+'" href="'+fname+'" media-type="application/xhtml+xml"/>\n';
+    spine+='<itemref idref="'+id+'"/>\n';
+    nav+='<navPoint id="n'+(i+1)+'" playOrder="'+(i+1)+'"><navLabel><text>'+escXml(c.title||('第'+(i+1)+'节'))+
+      '</text></navLabel><content src="'+fname+'"/></navPoint>\n';
+    idmap.push(id);
+  });
+  files.push({name:'OEBPS/style.css',data:utf8Encode(
+    'body{font-family:serif;line-height:1.8;margin:1em}h2{margin:1.5em 0 .8em}p{text-indent:2em;margin:.4em 0}')});
+  files.push({name:'OEBPS/content.opf',data:utf8Encode(
+    '<?xml version="1.0" encoding="UTF-8"?>\n<package xmlns="http://www.idpf.org/2007/opf" version="2.0" unique-identifier="bookid">\n<metadata xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:opf="http://www.idpf.org/2007/opf">\n<dc:title>'+escXml(doc.title)+'</dc:title>\n<dc:identifier id="bookid">'+uuid+'</dc:identifier>\n<dc:language>zh</dc:language>\n<dc:creator>converter</dc:creator>\n</metadata>\n<manifest>\n<item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>\n<item id="css" href="style.css" media-type="text/css"/>\n'+manifest+'</manifest>\n<spine toc="ncx">\n'+spine+'</spine>\n</package>')});
+  files.push({name:'OEBPS/toc.ncx',data:utf8Encode(
+    '<?xml version="1.0" encoding="UTF-8"?>\n<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1">\n<head><meta name="dtb:uid" content="'+uuid+'"/></head>\n<docTitle><text>'+escXml(doc.title)+'</text></docTitle>\n<navMap>\n'+nav+'</navMap>\n</ncx>')});
+  return {blob:zipCreate(files),ext:'epub',mime:'application/epub+zip'};
+}
+function renderDocx(doc,opts){
+  var paras='';
+  if(doc.title&&opts.chapters!==false){
+    paras+='<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:after="400"/></w:pPr><w:r><w:rPr><w:b/><w:sz w:val="44"/></w:rPr><w:t xml:space="preserve">'+escXml(doc.title)+'</w:t></w:r></w:p>';
+  }
+  doc.chapters.forEach(function(c){
+    if(!c.text&&!c.title)return;
+    if(c.title&&opts.chapters!==false){
+      paras+='<w:p><w:pPr><w:spacing w:before="360" w:after="160"/></w:pPr><w:r><w:rPr><w:b/><w:sz w:val="30"/></w:rPr><w:t xml:space="preserve">'+escXml(c.title)+'</w:t></w:r></w:p>';
+    }
+    c.text.split('\n').forEach(function(p){
+      if(!p)return;
+      paras+='<w:p><w:ind w:firstLine="420"/><w:r><w:t xml:space="preserve">'+escXml(p)+'</w:t></w:r></w:p>';
+    });
+  });
+  var documentXml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'+
+    '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'+
+    paras+'<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440"/></w:sectPr></w:body></w:document>';
+  var files=[
+    {name:'[Content_Types].xml',data:utf8Encode(
+      '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'+
+      '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'+
+      '<Default Extension="xml" ContentType="application/xml"/>'+
+      '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>')},
+    {name:'_rels/.rels',data:utf8Encode(
+      '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+
+      '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>')},
+    {name:'word/document.xml',data:utf8Encode(documentXml)}
+  ];
+  return {blob:zipCreate(files),ext:'docx',mime:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'};
+}
+function renderPdf(doc,opts){
+  var W=595,H=842,M=56,lead=17;
+  var maxW=W-2*M;
+  function isCJK(c){return c>0x2E7F;}
+  function charW(c,size){return isCJK(c)?size:size*0.52;}
+  var lines=[];
+  function wrapPara(p,size){
+    if(!p){lines.push({t:'',size:size});return;}
+    var cur='',w=0;
+    for(var i=0;i<p.length;i++){
+      var cw=charW(p.charCodeAt(i),size);
+      if(w+cw>maxW&&cur){
+        lines.push({t:cur,size:size});
+        cur=p[i];w=cw;
+      }else{cur+=p[i];w+=cw;}
+    }
+    if(cur)lines.push({t:cur,size:size});
+  }
+  if(doc.title&&opts.chapters!==false)wrapPara(doc.title,15);
+  doc.chapters.forEach(function(c){
+    if(!c.text&&!c.title)return;
+    if(c.title&&opts.chapters!==false)wrapPara(c.title,13);
+    c.text.split('\n').forEach(function(p){wrapPara(p,11);});
+    lines.push({t:'',size:11});
+  });
+  function hex(s){
+    var out='';
+    for(var i=0;i<s.length;i++){
+      var h=s.charCodeAt(i).toString(16);
+      while(h.length<4)h='0'+h;
+      out+=h;
+    }
+    return out;
+  }
+  // 分页
+  var pages=[],cur=[],y=H-M;
+  lines.forEach(function(l){
+    var h=l.size*1.3;
+    if(y-h<M){
+      pages.push(cur);cur=[];y=H-M;
+    }
+    cur.push({x:M,y:y-h,size:l.size,t:l.t});
+    y-=h;
+  });
+  if(cur.length)pages.push(cur);
+  if(!pages.length)pages.push([{x:M,y:H-M-14,size:11,t:''}]);
+  var nPages=pages.length;
+  // 对象布局：1 catalog 2 pages 3 font-type0 4 cidfont 5 fontdesc，每页 2 个对象
+  function objNum(i){return 6+i;}
+  var contents=pages.map(function(pg){
+    var s='';
+    pg.forEach(function(l){
+      if(!l.t)return;
+      s+='BT\n/F1 '+l.size+' Tf\n1 0 0 1 '+l.x+' '+l.y.toFixed(1)+' Tm\n<'+hex(l.t)+'> Tj\nET\n';
+    });
+    return s;
+  });
+  var head='%PDF-1.4\n';
+  var bodyParts=[head],offsets=[];
+  var pos=head.length;
+  function pushObj(str){
+    offsets.push(pos);
+    var b=str;
+    bodyParts.push(b);
+    pos+=b.length;
+  }
+  pushObj('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
+  var kids='';
+  for(var i=0;i<nPages;i++)kids+=(i?' ':'')+(objNum(i*2+1))+' 0 R';
+  pushObj('2 0 obj\n<< /Type /Pages /Kids ['+kids+'] /Count '+nPages+' >>\nendobj\n');
+  pushObj('3 0 obj\n<< /Type /Font /Subtype /Type0 /BaseFont /STSong-Light /Encoding /UniGB-UCS2-H /DescendantFonts [4 0 R] >>\nendobj\n');
+  pushObj('4 0 obj\n<< /Type /Font /Subtype /CIDFontType0 /BaseFont /STSong-Light /CIDSystemInfo << /Registry (Adobe) /Ordering (GB1) /Supplement 4 >> /FontDescriptor 5 0 R /DW 1000 >>\nendobj\n');
+  pushObj('5 0 obj\n<< /Type /FontDescriptor /FontName /STSong-Light /Flags 4 /FontBBox [-251 -251 1000 971] /ItalicAngle 0 /Ascent 699 /Descent -224 /CapHeight 699 /StemV 58 >>\nendobj\n');
+  for(var i=0;i<nPages;i++){
+    var cs=contents[i];
+    pushObj(objNum(i*2)+' 0 obj\n<< /Length '+cs.length+' >>\nstream\n'+cs+'endstream\nendobj\n');
+    pushObj(objNum(i*2+1)+' 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents '+objNum(i*2)+' 0 R >>\nendobj\n');
+  }
+  var total=6+nPages*2;
+  var xrefPos=pos;
+  var xref='xref\n0 '+(total+1)+'\n0000000000 65535 f \n';
+  offsets.forEach(function(o){xref+=('00000000000'+o).slice(-11).slice(1)+' 00000 n \n';});
+  var trailer='trailer\n<< /Size '+(total+1)+' /Root 1 0 R >>\nstartxref\n'+xrefPos+'\n%%EOF';
+  var outText=head+bodyParts.slice(1).join('')+xref+trailer;
+  return {blob:new Blob([outText],{type:'application/pdf'}),ext:'pdf',mime:'application/pdf'};
+}
+function renderOutput(doc,fmt,opts){
+  switch(fmt){
+    case 'txt':{
+      var text=renderText(doc,opts);
+      return {blob:new Blob([opts.bom?'\ufeff':'',text],{type:'text/plain;charset=utf-8'}),ext:'txt',mime:'text/plain',text:text};
+    }
+    case 'md':{
+      var md=renderMd(doc,opts);
+      return {blob:new Blob([opts.bom?'\ufeff':'',md],{type:'text/markdown;charset=utf-8'}),ext:'md',mime:'text/markdown',text:md};
+    }
+    case 'html':{
+      var html=renderHtmlDoc(doc,opts);
+      return {blob:new Blob([opts.bom?'\ufeff':'',html],{type:'text/html;charset=utf-8'}),ext:'html',mime:'text/html',text:html};
+    }
+    case 'epub':return renderEpub(doc,opts);
+    case 'docx':return renderDocx(doc,opts);
+    case 'pdf':return renderPdf(doc,opts);
+    default:throw new Error('未知输出格式 '+fmt);
+  }
+}
+
+/* ============ UI ============ */
+var APP_NAME='格式转换器',APP_VERSION='2.1.0',APP_LICENSE='MIT';
+var dom={},lastDoc=null,lastOut=null,currentFmt='txt';
+var lastBuf=null,lastName='';
+['drop','drop-title','file','status','result','r-chapters','r-chars','r-size','r-name','r-preview','download-btn','reset-btn',
+ 'opt-chapters','opt-blank','opt-bom','opt-images','opt-askpath','fmt-row','app-ver'].forEach(function(id){dom[id]=document.getElementById(id);});
+function $(id){return document.getElementById(id);}
+function status(msg,cls){var el=$('status');el.textContent=msg;el.className=cls||'';}
+function options(){
+  return {chapters:$('opt-chapters').checked,blank:$('opt-blank').checked,bom:$('opt-bom').checked,
+          removeImages:$('opt-images').checked};
+}
+function chipSync(){
+  var chips=dom['fmt-row'].querySelectorAll('.fmt-chip');
+  for(var i=0;i<chips.length;i++)chips[i].classList.toggle('on',chips[i].getAttribute('data-fmt')===currentFmt);
+}
+dom['fmt-row'].addEventListener('click',function(e){
+  var chip=e.target.closest('.fmt-chip');
+  if(!chip)return;
+  currentFmt=chip.getAttribute('data-fmt');
+  chipSync();
+  if(lastDoc)renderResult();
+});
+function renderResult(){
+  var out=renderOutput(lastDoc,currentFmt,options());
+  lastOut=out;
+  var safeName=lastDoc.title.replace(/[\\/:*?"<>|]/g,'_').slice(0,60)||'output';
+  var fname=safeName+'.'+out.ext;
+  dom['r-chapters'].textContent=String(lastDoc.chapters.length);
+  dom['r-chars'].textContent=docChars(lastDoc).toLocaleString('zh-CN');
+  dom['r-size'].textContent=(out.blob.size/1024).toFixed(1)+' KB';
+  dom['r-name'].textContent='输出：'+fname+'（源：'+lastDoc.srcName+'）';
+  dom['r-preview'].textContent=(out.text||lastDoc.chapters.map(function(c){
+    return (c.title?c.title+'\n':'')+c.text;
+  }).join('\n\n')).slice(0,600);
+  dom['result'].hidden=false;
+  dom['download-btn'].textContent='保存 '+out.ext.toUpperCase();
+  status('转换完成：'+lastDoc.srcName+' → '+out.ext.toUpperCase(),'ok');
+  dom['download-btn'].onclick=function(){
+    var ask=$('opt-askpath').checked;
+    var bridge=window.__appBridge||window.__niumaBridge;
+    if(bridge&&typeof bridge.saveFile==='function'){
+      status('正在保存…');
+      var fr=new FileReader();
+      fr.onerror=function(){status('保存失败：无法读取转换结果','err');};
+      fr.onload=function(){
+        try{
+          var b64=String(fr.result).split(',')[1];
+          if(ask&&typeof bridge.saveFileAs==='function'){
+            bridge.saveFileAs(b64,fname,out.mime);
+            status('请在弹出的窗口中选择保存位置','ok');
+          }else{
+            bridge.saveFile(b64,fname,out.mime);
+            status('已保存到手机「下载」目录：'+fname,'ok');
+          }
+        }catch(e){status('保存失败：'+e,'err');}
+      };
+      fr.readAsDataURL(out.blob);
+      return;
+    }
+    if(ask)status('浏览器模式下直接下载到默认下载位置','ok');
+    var url=URL.createObjectURL(out.blob);
+    var a=document.createElement('a');a.href=url;a.download=fname;
+    document.body.appendChild(a);a.click();document.body.removeChild(a);
+    setTimeout(function(){URL.revokeObjectURL(url);},3000);
+    status('已开始下载 '+fname,'ok');
+  };
+}
+function parseAndRender(){
+  try{
+    var doc=parseInput(lastBuf,lastName,options());
+    doc.srcName=lastName;
+    lastDoc=doc;
+    renderResult();
+  }catch(err){
+    lastDoc=null;
+    dom['result'].hidden=true;
+    status('转换失败：'+(err&&err.message?err.message:String(err)),'err');
+  }
+}
+function handleFile(file){
+  if(!file)return;
+  dom['drop-title'].textContent=file.name;
+  status('正在解析…');
+  var reader=new FileReader();
+  reader.onerror=function(){status('读取文件失败','err');};
+  reader.onload=function(){
+    lastBuf=reader.result;
+    lastName=file.name;
+    parseAndRender();
+  };
+  reader.readAsArrayBuffer(file);
+}
+dom['drop'].addEventListener('click',function(){dom['file'].click();});
+dom['drop'].addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();dom['file'].click();}});
+dom['file'].addEventListener('change',function(){handleFile(dom['file'].files[0]);});
+dom['drop'].addEventListener('dragover',function(e){e.preventDefault();dom['drop'].classList.add('drag');});
+dom['drop'].addEventListener('dragleave',function(){dom['drop'].classList.remove('drag');});
+dom['drop'].addEventListener('drop',function(e){
+  e.preventDefault();dom['drop'].classList.remove('drag');
+  if(e.dataTransfer&&e.dataTransfer.files[0])handleFile(e.dataTransfer.files[0]);
+});
+dom['reset-btn'].addEventListener('click',function(){
+  lastDoc=null;lastOut=null;lastBuf=null;lastName='';
+  dom['result'].hidden=true;dom['file'].value='';
+  dom['drop-title'].textContent='点击选择要转换的文件';status('等待选择文件…');
+});
+['opt-chapters','opt-blank','opt-bom','opt-images'].forEach(function(id){
+  $(id).addEventListener('change',function(){
+    // 去除图片影响解析结果，需要重新解析；其余只影响渲染
+    if(id==='opt-images'&&lastBuf)parseAndRender();
+    else if(lastDoc)renderResult();
+    else if(dom['file'].files[0])handleFile(dom['file'].files[0]);
+  });
+});
+chipSync();
+$('app-ver').textContent=APP_NAME+' v'+APP_VERSION+' · '+APP_LICENSE+' License 开源 · 可自由使用、修改与分发';
+
+/* ============ 对外接口 ============ */
+window.__parseInput=parseInput;
+window.__renderOutput=renderOutput;
+window.__convert=function(buf,name,opts){
+  // 兼容旧接口（EPUB→TXT）：{chapters,blank,bom} → {title,chapters,text,plainChars}
+  opts=opts||{};
+  var doc=parseInput(buf,name||'book.epub');
+  var text=renderText(doc,{chapters:opts.chapters!==false,blank:!!opts.blank});
+  return {title:doc.title,chapters:doc.chapters.length,text:text,plainChars:text.replace(/\s/g,'').length};
+};
+window.__epub2txt=window.__convert;
+window.__handleFile=handleFile;
+</script>
+</body>
+</html>
